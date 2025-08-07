@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dighe File Share</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PeerJS CDN -->
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        /* Base styles */
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #e0f2f7 0%, #d1e8ef 50%, #c2dee6 100%); /* Soft blue-green gradient */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 1rem;
+            box-sizing: border-box;
+            overflow-x: hidden; /* Prevent horizontal scroll */
+            color: #334155; /* Slate 700 */
+        }
+
+        /* Main app container - Card-like design */
+        .app-card {
+            background-color: #ffffff;
+            border-radius: 2rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1), 0 10px 20px -5px rgba(0, 0, 0, 0.08);
+            padding: 2.5rem;
+            width: 100%;
+            max-width: 600px; /* Adjusted max-width */
+            text-align: center;
+            animation: fadeInScale 0.8s ease-out forwards;
+            transform-origin: center;
+        }
+
+        /* Animations */
+        @keyframes fadeInScale {
+            from { opacity: 0; transform: translateY(30px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        @keyframes pulseGlow {
+            0% { box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.7); } /* Teal glow */
+            70% { box-shadow: 0 0 0 15px rgba(45, 212, 191, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(45, 212, 191, 0); }
+        }
+
+        @keyframes buttonLoading {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Header */
+        .app-header {
+            font-size: 2.75rem; /* Slightly smaller for better fit */
+            font-weight: 800;
+            color: #14b8a6; /* Teal 500 */
+            margin-bottom: 1rem; /* Reduced margin to make space for deletion message */
+            letter-spacing: -0.025em;
+        }
+
+        /* Tabs container */
+        .tab-buttons-container {
+            display: flex;
+            gap: 0.75rem; /* Reduced gap */
+            justify-content: center;
+            margin-bottom: 2.5rem;
+            background-color: #f1f5f9; /* Light slate background */
+            border-radius: 1.5rem;
+            padding: 0.5rem; /* Smaller padding */
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.05);
+        }
+
+        /* Tab buttons */
+        .tab-button {
+            flex: 1;
+            padding: 0.85rem 1.25rem; /* Adjusted padding */
+            border-radius: 1.25rem;
+            font-weight: 600;
+            font-size: 1rem;
+            color: #64748b; /* Slate 500 */
+            background: transparent;
+            border: none;
+            outline: none;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            display: flex; /* For icon and text alignment */
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        .tab-button.active {
+            background: linear-gradient(45deg, #2dd4bf, #14b8a6); /* Teal gradient */
+            color: #ffffff;
+            box-shadow: 0 8px 15px -4px rgba(45, 212, 191, 0.4), 0 4px 8px -2px rgba(45, 212, 191, 0.2);
+            transform: translateY(-2px);
+        }
+        .tab-button:hover:not(.active) {
+            background-color: #e2e8f0; /* Lighter hover */
+            color: #334155;
+        }
+
+        /* Section content */
+        .section-content {
+            border-top: 1px solid #e2e8f0;
+            padding-top: 2.5rem;
+            margin-top: 2.5rem;
+            animation: slideInUp 0.6s ease-out forwards;
+        }
+
+        @keyframes slideInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Inputs */
+        input[type="file"], input[type="text"] {
+            background-color: #f8fafc; /* Lightest gray */
+            border: 1px solid #cbd5e1; /* Slate 300 */
+            color: #334155;
+            font-weight: 500;
+            padding: 1rem 1.25rem;
+            border-radius: 1rem;
+            width: 100%;
+            margin-bottom: 1.25rem;
+            box-sizing: border-box;
+            transition: all 0.2s ease-in-out;
+        }
+        input[type="text"]::placeholder {
+            color: #94a3b8; /* Slate 400 */
+        }
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #2dd4bf; /* Teal 400 */
+            box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.3);
+        }
+        /* Custom file input button */
+        input[type="file"]::-webkit-file-upload-button {
+            background: linear-gradient(45deg, #67e8f9, #22d3ee); /* Cyan gradient */
+            color: white;
+            padding: 0.75rem 1.25rem;
+            border-radius: 0.75rem;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.15);
+        }
+        input[type="file"]::-webkit-file-upload-button:hover {
+            background: linear-gradient(45deg, #22d3ee, #06b6d4);
+            transform: translateY(-1px);
+            box-shadow: 0 5px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Primary buttons */
+        .btn-primary {
+            background: linear-gradient(45deg, #14b8a6, #0d9488); /* Stronger Teal gradient */
+            color: white;
+            font-weight: 700;
+            padding: 1rem 1.75rem;
+            border-radius: 1.25rem;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+            box-shadow: 0 8px 15px -4px rgba(20, 184, 166, 0.4), 0 4px 8px -2px rgba(20, 184, 166, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.6rem;
+            font-size: 1.05rem;
+            margin-left: auto; /* Center the button */
+            margin-right: auto; /* Center the button */
+        }
+        .btn-primary:hover {
+            background: linear-gradient(45deg, #0d9488, #0f766e);
+            transform: translateY(-2px);
+            box-shadow: 0 12px 20px -6px rgba(20, 184, 166, 0.5), 0 6px 10px -3px rgba(20, 184, 166, 0.3);
+        }
+        .btn-primary:active {
+            transform: translateY(0);
+            box-shadow: 0 4px 8px -2px rgba(20, 184, 166, 0.3), 0 2px 4px -1px rgba(20, 184, 166, 0.2);
+        }
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            background: linear-gradient(45deg, #99f6e4, #5eead4); /* Lighter disabled gradient */
+            box-shadow: none;
+            transform: none;
+        }
+
+        /* Share code display */
+        .share-code-display {
+            background-color: #f0fdf4; /* Light green for contrast */
+            border: 1px solid #a7f3d0; /* Green border */
+            border-radius: 1.25rem;
+            padding: 1rem 1.25rem;
+            margin-top: 1.5rem;
+            display: flex;
+            flex-direction: column; /* Stack code and button vertically by default */
+            align-items: center; /* Center horizontally */
+            justify-content: center; /* Center vertically */
+            gap: 0.75rem; /* Space between code and button */
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #065f46; /* Dark green text */
+            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.1);
+            animation: pulseGlow 2s infinite; /* Gentle pulse for attention */
+            margin-left: auto; /* Center the display block */
+            margin-right: auto; /* Center the display block */
+            max-width: fit-content; /* Allow content to dictate max width */
+        }
+        .share-code-display strong {
+            letter-spacing: 0.15em; /* More space out the digits */
+            font-size: 1.6rem; /* Larger digits */
+            color: #047857; /* Even darker green */
+        }
+        .copy-button {
+            background-color: #34d399; /* Medium green */
+            border: none;
+            border-radius: 0.75rem;
+            padding: 0.6rem 0.9rem;
+            color: #ffffff;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+        .copy-button:hover {
+            background-color: #10b981;
+            transform: translateY(-1px);
+        }
+        .copy-button:active {
+            transform: translateY(0);
+        }
+        /* For larger screens, make code and button inline */
+        @media (min-width: 641px) {
+            .share-code-display {
+                flex-direction: row; /* Row layout on larger screens */
+                justify-content: space-between; /* Space between code and button */
+                gap: 1rem; /* Adjust gap for row layout */
+            }
+        }
+
+
+        /* Status messages */
+        .status-message {
+            margin-top: 1.5rem;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            font-size: 0.95rem;
+            /* text-align: left; */ /* Removed to allow centering of block */
+            word-wrap: break-word;
+            font-weight: 500;
+            line-height: 1.4;
+            display: flex;
+            align-items: center;
+            justify-content: center; /* Center content within status message */
+            gap: 0.6rem;
+            margin-left: auto; /* Center the status message block */
+            margin-right: auto; /* Center the status message block */
+            max-width: fit-content; /* Allow content to dictate max width */
+            text-align: center; /* Center text for single line messages */
+        }
+        .status-message.status-info,
+        .status-message.status-success,
+        .status-message.status-error {
+            /* For multi-line messages, left-align text within the centered block */
+            text-align: left;
+            justify-content: flex-start;
+        }
+
+        .status-success {
+            background-color: #dcfce7;
+            color: #16a34a;
+            border: 1px solid #86efac;
+        }
+        .status-error {
+            background-color: #fee2e2;
+            color: #dc2626;
+            border: 1px solid #fca5a5;
+        }
+        .status-info {
+            background-color: #e0f2fe;
+            color: #0c4a6e;
+            border: 1px solid #93c5fd;
+        }
+        .hidden {
+            display: none;
+        }
+
+        /* Download link */
+        .download-link {
+            display: inline-block;
+            background: linear-gradient(45deg, #06b6d4, #0891b2); /* Cyan to dark cyan gradient */
+            color: white;
+            padding: 1rem 2rem;
+            border-radius: 1.25rem;
+            text-decoration: none;
+            font-weight: 700;
+            margin-top: 2rem;
+            transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+            box-shadow: 0 8px 15px -4px rgba(6, 182, 212, 0.4), 0 4px 8px -2px rgba(6, 182, 212, 0.2);
+            font-size: 1.05rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.6rem;
+            margin-left: auto; /* Center the download link */
+            margin-right: auto; /* Center the download link */
+        }
+        .download-link:hover {
+            background: linear-gradient(45deg, #0891b2, #075985);
+            transform: translateY(-2px);
+            box-shadow: 0 12px 20px -6px rgba(6, 182, 212, 0.5), 0 6px 10px -3px rgba(6, 182, 212, 0.3);
+        }
+
+        /* File deletion message */
+        .deletion-message {
+            background-color: #fef3c7; /* Light yellow */
+            color: #92400e; /* Dark orange */
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            font-size: 0.85rem;
+            font-weight: 500;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+            margin-top: 1.5rem; /* Space below header */
+            margin-bottom: 2rem; /* Space before tabs */
+            display: flex; /* For icon and text alignment */
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            text-align: center;
+            line-height: 1.3;
+        }
+
+        /* Spinner for loading buttons */
+        .spinner {
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-top: 3px solid #fff;
+            border-radius: 50%;
+            width: 1.2em;
+            height: 1.2em;
+            animation: buttonLoading 0.8s linear infinite;
+        }
+
+        /* Responsive adjustments for smaller screens */
+        @media (max-width: 640px) {
+            .app-card {
+                padding: 1.5rem;
+                border-radius: 1.5rem;
+            }
+            .app-header {
+                font-size: 2rem;
+                margin-bottom: 1rem; /* Adjust for deletion message */
+            }
+            .deletion-message {
+                font-size: 0.75rem;
+                padding: 0.6rem 1rem;
+                margin-top: 1rem;
+                margin-bottom: 1.5rem;
+            }
+            .tab-buttons-container {
+                flex-direction: column;
+                gap: 0.5rem;
+                padding: 0.4rem;
+                margin-bottom: 1.5rem;
+            }
+            .tab-button {
+                padding: 0.75rem 1rem;
+                font-size: 0.9rem;
+            }
+            .section-content {
+                padding-top: 1.5rem;
+                margin-top: 1.5rem;
+            }
+            h2 {
+                font-size: 1.5rem;
+                margin-bottom: 1.5rem;
+            }
+            input[type="file"], input[type="text"], .btn-primary, .download-link {
+                padding: 0.8rem 1rem;
+                font-size: 0.95rem;
+                border-radius: 0.75rem;
+            }
+            .share-code-display {
+                font-size: 1rem;
+                padding: 0.8rem 1rem;
+                flex-direction: column; /* Ensure stacking on small screens */
+                gap: 0.5rem;
+            }
+            .share-code-display strong {
+                font-size: 1.2rem;
+            }
+            .copy-button {
+                padding: 0.5rem 0.75rem;
+                font-size: 0.8rem;
+            }
+            .status-message {
+                font-size: 0.85rem;
+                padding: 0.8rem;
+                margin-top: 1rem;
+                justify-content: center; /* Center on mobile */
+                text-align: center; /* Center text on mobile */
+            }
+            .status-message.status-info,
+            .status-message.status-success,
+            .status-message.status-error {
+                /* For multi-line messages, left-align text within the centered block */
+                text-align: left;
+                justify-content: flex-start;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-card">
+        <h1 class="app-header">Dighe File Share</h1>
+
+        <!-- File Deletion Message -->
+        <div class="deletion-message">
+            <i class="fas fa-info-circle mr-2"></i> Files will be deleted from the server after 24 hours.
+        </div>
+
+        <div class="tab-buttons-container">
+            <button id="uploadTabBtn" class="tab-button active"><span><i class="fas fa-upload mr-2"></i>Upload File</span></button>
+            <button id="retrieveTabBtn" class="tab-button"><span><i class="fas fa-download mr-2"></i>Retrieve File</span></button>
+        </div>
+
+        <!-- Upload Section -->
+        <div id="uploadSection" class="section-content">
+            <h2 class="text-2xl font-semibold mb-6">Share Your File Securely</h2>
+            <input type="file" id="fileInput" class="block w-full text-base
+                file:mr-4 file:py-2 file:px-4
+                file:rounded-lg file:border-0
+                file:text-base file:font-semibold
+                file:bg-cyan-100 file:text-cyan-700
+                hover:file:bg-cyan-200 cursor-pointer"
+            />
+            <button id="uploadBtn" class="btn-primary mt-6">
+                <i class="fas fa-paper-plane"></i> <span id="uploadBtnText">Generate Share Code</span>
+            </button>
+            <div id="uploadStatus" class="status-message status-info hidden"></div>
+        </div>
+
+        <!-- Retrieve Section -->
+        <div id="retrieveSection" class="section-content hidden">
+            <h2 class="text-2xl font-semibold mb-6">Receive a File</h2>
+            <input type="text" id="peerIdInput" placeholder="Enter 5-Digit Share Code" class="px-4 py-2 border rounded-lg focus:outline-none focus:ring-3 focus:ring-teal-300"/>
+            <button id="connectBtn" class="btn-primary mt-6">
+                <i class="fas fa-link"></i> <span id="connectBtnText">Connect & Receive</span>
+            </button>
+            <div id="retrieveStatus" class="status-message status-info hidden"></div>
+            <a id="downloadLink" class="download-link hidden" download>
+                <i class="fas fa-file-arrow-down"></i> Download File
+            </a>
+        </div>
+    </div>
+
+    <script>
+        // Get DOM elements
+        const uploadTabBtn = document.getElementById('uploadTabBtn');
+        const retrieveTabBtn = document.getElementById('retrieveTabBtn');
+        const uploadSection = document.getElementById('uploadSection');
+        const retrieveSection = document.getElementById('retrieveSection');
+
+        const fileInput = document.getElementById('fileInput');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const uploadBtnText = document.getElementById('uploadBtnText');
+        const uploadStatus = document.getElementById('uploadStatus');
+
+        const peerIdInput = document.getElementById('peerIdInput');
+        const connectBtn = document.getElementById('connectBtn');
+        const connectBtnText = document.getElementById('connectBtnText');
+        const retrieveStatus = document.getElementById('retrieveStatus');
+        const downloadLink = document.getElementById('downloadLink');
+
+        let peer = null;
+        let conn = null;
+        let selectedFile = null; // Variable to store the selected file
+        let receivedChunks = [];
+        let receivedFileName = '';
+        let receivedFileType = '';
+        let receivedFileSize = 0;
+        let totalReceivedBytes = 0;
+
+        const CHUNK_SIZE = 16 * 1024; // 16KB chunks
+
+        // --- UI Toggle Logic ---
+        function showSection(sectionId) {
+            uploadSection.classList.add('hidden');
+            retrieveSection.classList.add('hidden');
+            uploadTabBtn.classList.remove('active');
+            retrieveTabBtn.classList.remove('active');
+
+            if (sectionId === 'upload') {
+                uploadSection.classList.remove('hidden');
+                uploadTabBtn.classList.add('active');
+            } else {
+                retrieveSection.classList.remove('hidden');
+                retrieveTabBtn.classList.add('active');
+            }
+        }
+
+        uploadTabBtn.addEventListener('click', () => showSection('upload'));
+        retrieveTabBtn.addEventListener('click', () => showSection('retrieve'));
+
+        // --- Status Message Helper ---
+        function displayStatus(element, message, type) {
+            element.innerHTML = message; // Use innerHTML for icons and bold tag
+            element.className = `status-message ${type}`;
+            element.classList.remove('hidden');
+        }
+
+        function hideStatus(element) {
+            element.classList.add('hidden');
+        }
+
+        // --- Button Loading State ---
+        function setButtonLoading(button, textElement, isLoading, originalText) {
+            if (isLoading) {
+                button.disabled = true;
+                textElement.innerHTML = '<span class="spinner"></span>';
+                button.classList.add('px-8'); // Add padding for spinner
+            } else {
+                button.disabled = false;
+                textElement.innerHTML = originalText;
+                button.classList.remove('px-8');
+            }
+        }
+
+        // --- PeerJS Initialization with 5-Digit ID Logic ---
+        function generateFiveDigitId() {
+            return String(Math.floor(10000 + Math.random() * 90000));
+        }
+
+        function initializePeer(isSender = true) {
+            if (peer && !peer.destroyed) {
+                peer.destroy();
+            }
+
+            let attempts = 0;
+            const maxAttempts = 10;
+
+            function tryCreatingPeer() {
+                if (attempts >= maxAttempts) {
+                    displayStatus(isSender ? uploadStatus : retrieveStatus, `<i class="fas fa-exclamation-triangle"></i> Failed to get a unique 5-digit code after ${maxAttempts} attempts. Please refresh and try again.`, 'status-error');
+                    if (isSender) {
+                        setButtonLoading(uploadBtn, uploadBtnText, false, 'Generate Share Code');
+                        fileInput.disabled = false;
+                    } else {
+                        setButtonLoading(connectBtn, connectBtnText, false, 'Connect & Receive');
+                        peerIdInput.disabled = false;
+                    }
+                    return;
+                }
+
+                const idToUse = isSender ? generateFiveDigitId() : null;
+
+                peer = new Peer(idToUse, {
+                    // Using the default PeerJS cloud server
+                    // For production, consider running your own PeerJS server
+                });
+
+                peer.on('open', (id) => {
+                    console.log(`Peer ${isSender ? 'Sender' : 'Receiver'}: PeerJS opened with ID: ${id}`);
+                    if (isSender) {
+                        const shareCodeHtml = `Your unique share code is: <div class="share-code-display"><strong>${id}</strong> <button class="copy-button" onclick="copyToClipboard('${id}', this)"><i class="fas fa-copy"></i> Copy</button></div> Share this code with the recipient. Waiting for connection...`;
+                        displayStatus(uploadStatus, shareCodeHtml, 'status-info');
+                        setButtonLoading(uploadBtn, uploadBtnText, false, 'Generate Share Code'); // Set button back to normal
+                        uploadBtn.disabled = true; // Keep disabled until connection closes
+                        fileInput.disabled = true;
+                    } else {
+                        displayStatus(retrieveStatus, `<i class="fas fa-spinner fa-spin"></i> Connecting to peer with ID: ${peerIdInput.value.trim()}...`, 'status-info');
+                        conn = peer.connect(peerIdInput.value.trim());
+                        setupReceiverConnectionListeners();
+                    }
+                });
+
+                peer.on('connection', (connection) => {
+                    console.log('Peer Sender: Connection event received.');
+                    if (isSender) {
+                        conn = connection;
+                        displayStatus(uploadStatus, `<i class="fas fa-check-circle"></i> Connected to recipient! Sending file...`, 'status-success');
+                        setupSenderConnectionListeners();
+                    }
+                });
+
+                peer.on('error', (err) => {
+                    console.error(`Peer ${isSender ? 'Sender' : 'Receiver'}: PeerJS error:`, err);
+                    if (err.type === 'unavailable-id' && isSender) {
+                        attempts++;
+                        displayStatus(uploadStatus, `<i class="fas fa-info-circle"></i> Code ${idToUse} is taken. Retrying... (${attempts}/${maxAttempts})`, 'status-info');
+                        peer.destroy();
+                        setTimeout(tryCreatingPeer, 500);
+                    } else {
+                        displayStatus(isSender ? uploadStatus : retrieveStatus, `<i class="fas fa-exclamation-circle"></i> PeerJS error: ${err.message}. Please refresh and try again.`, 'status-error');
+                        if (isSender) {
+                            setButtonLoading(uploadBtn, uploadBtnText, false, 'Generate Share Code');
+                            fileInput.disabled = false;
+                        } else {
+                            setButtonLoading(connectBtn, connectBtnText, false, 'Connect & Receive');
+                            peerIdInput.disabled = false;
+                        }
+                    }
+                });
+            }
+
+            tryCreatingPeer();
+        }
+
+        // Copy to clipboard function
+        function copyToClipboard(text, buttonElement) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy'); // Fallback for older browsers/iframes
+            document.body.removeChild(textarea);
+
+            const originalText = buttonElement.innerHTML;
+            buttonElement.innerHTML = '<i class="fas fa-check"></i> Copied!';
+            setTimeout(() => {
+                buttonElement.innerHTML = originalText;
+            }, 2000);
+        }
+        // Make copyToClipboard globally accessible
+        window.copyToClipboard = copyToClipboard;
+
+
+        // Separate connection listeners for sender for clarity
+        function setupSenderConnectionListeners() {
+            conn.on('open', () => {
+                console.log('Sender: Data channel opened. Starting file transfer.');
+                sendFile(selectedFile);
+            });
+
+            conn.on('close', () => {
+                console.log('Sender: Connection closed.');
+                displayStatus(uploadStatus, `<i class="fas fa-info-circle"></i> Connection closed.`, 'status-info');
+                setButtonLoading(uploadBtn, uploadBtnText, false, 'Generate Share Code');
+                fileInput.disabled = false;
+                fileInput.value = ''; // Clear file input
+                selectedFile = null; // Clear the stored file
+            });
+
+            conn.on('error', (err) => {
+                console.error('Sender: Connection error:', err);
+                displayStatus(uploadStatus, `<i class="fas fa-exclamation-circle"></i> Connection error: ${err.message}`, 'status-error');
+                setButtonLoading(uploadBtn, uploadBtnText, false, 'Generate Share Code');
+                fileInput.disabled = false;
+                selectedFile = null; // Clear the stored file on error
+            });
+        }
+
+        // Separate connection listeners for receiver for clarity
+        function setupReceiverConnectionListeners() {
+            conn.on('open', () => {
+                console.log('Receiver: Connection opened (data channel ready).');
+                displayStatus(retrieveStatus, `<i class="fas fa-check-circle"></i> Connected to sender! Waiting for file...`, 'status-success');
+                setButtonLoading(connectBtn, connectBtnText, false, 'Connect & Receive'); // Set button back to normal
+                connectBtn.disabled = true; // Keep disabled until connection closes
+                peerIdInput.disabled = true;
+                downloadLink.classList.add('hidden');
+                receivedChunks = [];
+                totalReceivedBytes = 0;
+            });
+
+            conn.on('data', (data) => {
+                console.log('Receiver: Data received, type:', data.type);
+                if (data.type === 'metadata') {
+                    receivedFileName = data.name;
+                    receivedFileType = data.fileType;
+                    receivedFileSize = data.size;
+                    console.log('Receiver: Metadata received:', receivedFileName, receivedFileSize, receivedFileType);
+                    displayStatus(retrieveStatus, `<i class="fas fa-spinner fa-spin"></i> Receiving file: "${receivedFileName}" (${(receivedFileSize / (1024 * 1024)).toFixed(2)} MB)...`, 'status-info');
+                } else if (data.type === 'chunk') {
+                    receivedChunks.push(data.data);
+                    totalReceivedBytes += data.data.byteLength;
+                    displayStatus(retrieveStatus, `<i class="fas fa-spinner fa-spin"></i> Receiving: ${((totalReceivedBytes / receivedFileSize) * 100).toFixed(2)}%`, 'status-info');
+                } else if (data.type === 'end') {
+                    console.log('Receiver: End message received. Total bytes:', totalReceivedBytes);
+                    const receivedBlob = new Blob(receivedChunks, { type: receivedFileType });
+                    const url = URL.createObjectURL(receivedBlob);
+                    downloadLink.href = url;
+                    downloadLink.download = receivedFileName;
+                    downloadLink.textContent = `Download "${receivedFileName}"`;
+                    downloadLink.classList.remove('hidden');
+                    displayStatus(retrieveStatus, `<i class="fas fa-cloud-arrow-down"></i> File "${receivedFileName}" received successfully! Click "Download File".`, 'status-success');
+                    setButtonLoading(connectBtn, connectBtnText, false, 'Connect & Receive');
+                    peerIdInput.disabled = false;
+                    peerIdInput.value = '';
+                }
+            });
+
+            conn.on('close', () => {
+                console.log('Receiver: Connection closed.');
+                displayStatus(retrieveStatus, `<i class="fas fa-info-circle"></i> Connection closed.`, 'status-info');
+                setButtonLoading(connectBtn, connectBtnText, false, 'Connect & Receive');
+                peerIdInput.disabled = false;
+            });
+
+            conn.on('error', (err) => {
+                console.error('Receiver: Connection error:', err);
+                displayStatus(retrieveStatus, `<i class="fas fa-exclamation-circle"></i> Connection error: ${err.message}`, 'status-error');
+                setButtonLoading(connectBtn, connectBtnText, false, 'Connect & Receive');
+                peerIdInput.disabled = false;
+            });
+        }
+
+        // --- File Sending Logic (Sender) ---
+        function sendFile(file) {
+            console.log('Sender: sendFile called with file:', file);
+            if (!file) {
+                displayStatus(uploadStatus, `<i class="fas fa-exclamation-triangle"></i> No file selected to send.`, 'status-error');
+                console.error('Sender: No file selected to send. `selectedFile` is null or undefined.');
+                return;
+            }
+
+            if (!conn) {
+                displayStatus(uploadStatus, `<i class="fas fa-exclamation-triangle"></i> No active connection to send file.`, 'status-error');
+                console.error('Sender: No active connection to send file. `conn` is null or undefined.');
+                return;
+            }
+
+            // Send file metadata first
+            console.log('Sender: Sending metadata:', { name: file.name, size: file.size, fileType: file.type });
+            conn.send({
+                type: 'metadata',
+                name: file.name,
+                size: file.size,
+                fileType: file.type
+            });
+
+            const reader = new FileReader();
+            let offset = 0;
+
+            reader.onload = function(e) {
+                console.log('Sender: FileReader onload - sending chunk at offset:', offset, 'Chunk size:', e.target.result.byteLength);
+                conn.send({
+                    type: 'chunk',
+                    data: e.target.result,
+                    offset: offset
+                });
+                offset += e.target.result.byteLength;
+                displayStatus(uploadStatus, `<i class="fas fa-paper-plane"></i> Sending: ${((offset / file.size) * 100).toFixed(2)}%`, 'status-info');
+
+                if (offset < file.size) {
+                    readNextChunk();
+                } else {
+                    console.log('Sender: All chunks sent. Sending end message.');
+                    conn.send({ type: 'end' });
+                    displayStatus(uploadStatus, `<i class="fas fa-check-double"></i> File "${file.name}" sent successfully!`, 'status-success');
+                }
+            };
+
+            reader.onerror = function(err) {
+                displayStatus(uploadStatus, `<i class="fas fa-exclamation-circle"></i> Error reading file: ${err.message}`, 'status-error');
+                console.error('Sender: Error reading file:', err);
+                setButtonLoading(uploadBtn, uploadBtnText, false, 'Generate Share Code');
+                fileInput.disabled = false;
+                selectedFile = null; // Clear the stored file on error
+            };
+
+            function readNextChunk() {
+                console.log('Sender: Reading next chunk at offset:', offset);
+                const slice = file.slice(offset, offset + CHUNK_SIZE);
+                reader.readAsArrayBuffer(slice);
+            }
+
+            readNextChunk(); // Start reading the first chunk
+        }
+
+        // --- Event Listeners ---
+        uploadBtn.addEventListener('click', () => {
+            if (fileInput.files.length === 0) {
+                displayStatus(uploadStatus, `<i class="fas fa-exclamation-triangle"></i> Please select a file first.`, 'status-error');
+                return;
+            }
+            selectedFile = fileInput.files[0]; // Store the selected file
+            hideStatus(uploadStatus);
+            setButtonLoading(uploadBtn, uploadBtnText, true, 'Generate Share Code'); // Show loading spinner
+            initializePeer(true); // Initialize peer as sender
+        });
+
+        connectBtn.addEventListener('click', () => {
+            const remoteId = peerIdInput.value.trim();
+            if (!remoteId || remoteId.length !== 5 || isNaN(remoteId)) {
+                displayStatus(retrieveStatus, `<i class="fas fa-exclamation-triangle"></i> Please enter a valid 5-digit numeric share code.`, 'status-error');
+                return;
+            }
+            hideStatus(retrieveStatus);
+            setButtonLoading(connectBtn, connectBtnText, true, 'Connect & Receive'); // Show loading spinner
+            initializePeer(false); // Initialize peer as receiver
+        });
+
+        // Initial state: show upload section
+        showSection('upload');
+    </script>
+</body>
+</html>
